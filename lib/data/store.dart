@@ -58,10 +58,12 @@ class Book implements Contacts {
     await db.transaction((tx) async {
       for (final c in batch.contacts) {
         // DummyJSON always returns the original snapshot. Preserve local overrides.
+        // Older Android SQLite versions do not support ON CONFLICT DO UPDATE.
         await tx.rawInsert(
-          '''INSERT INTO people(id,body) VALUES (?,?)
-          ON CONFLICT(id) DO UPDATE SET body=excluded.body WHERE changed=0''',
-          [c.id, jsonEncode(c.toJson())],
+          '''INSERT OR REPLACE INTO people(rowid,id,body)
+             SELECT (SELECT rowid FROM people WHERE id=?),?,? WHERE NOT EXISTS
+             (SELECT 1 FROM people WHERE id=? AND changed<>0)''',
+          [c.id, c.id, jsonEncode(c.toJson()), c.id],
         );
       }
     });

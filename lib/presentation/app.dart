@@ -294,6 +294,7 @@ class _HomeState extends ConsumerState<Home> {
                               tooltip: 'Clear search',
                               icon: const Icon(Icons.close),
                               onPressed: () {
+                                FocusScope.of(context).unfocus();
                                 search.clear();
                                 filter('');
                               },
@@ -334,7 +335,11 @@ class _HomeState extends ConsumerState<Home> {
                                           ? (d.syncing
                                                 ? 'Syncing…'
                                                 : d.jobs.isEmpty
-                                                ? 'Up to date'
+                                                ? (d.error != null
+                                                      ? 'Showing saved contacts'
+                                                      : d.loading
+                                                      ? 'Loading…'
+                                                      : 'Up to date')
                                                 : 'Online')
                                           : 'Offline',
                                       if (d.jobs.isNotEmpty)
