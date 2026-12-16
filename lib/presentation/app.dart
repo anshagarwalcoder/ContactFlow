@@ -177,9 +177,6 @@ class _HomeState extends ConsumerState<Home> {
   Widget build(BuildContext context) {
     final d = ref.watch(directory);
     final colors = context.colors;
-    final failed = d.jobs
-        .where((j) => j.person.status == SyncState.failed)
-        .length;
     final compact =
         MediaQuery.sizeOf(context).height < 480 ||
         MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -200,81 +197,7 @@ class _HomeState extends ConsumerState<Home> {
             constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
               children: [
-                if (!compact)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 10, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              children: [
-                                const Text(
-                                  'Contacts',
-                                  style: TextStyle(
-                                    fontSize: 34,
-                                    letterSpacing: -1.4,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: colors.primaryContainer,
-                                    borderRadius: BorderRadius.circular(25),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    child: Text(
-                                      '${d.people.length}',
-                                      style: TextStyle(
-                                        color: colors.onPrimaryContainer,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Change theme',
-                          onPressed: d.theme,
-                          icon: Icon(
-                            d.dark
-                                ? Icons.light_mode_outlined
-                                : Icons.dark_mode_outlined,
-                          ),
-                        ),
-                        PopupMenuButton<Order>(
-                          tooltip: 'Sort contacts',
-                          icon: const Icon(Icons.sort_rounded),
-                          initialValue: d.order,
-                          onSelected: d.sort,
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: Order.recent,
-                              child: Text('Recently changed'),
-                            ),
-                            PopupMenuItem(
-                              value: Order.name,
-                              child: Text('Name A–Z'),
-                            ),
-                            PopupMenuItem(
-                              value: Order.city,
-                              child: Text('City A–Z'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+                if (!compact) _header(context, d),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,
@@ -313,211 +236,267 @@ class _HomeState extends ConsumerState<Home> {
                       padding: const EdgeInsets.fromLTRB(16, 2, 16, 100),
                       itemCount: d.people.length + 2,
                       itemBuilder: (context, i) {
-                        if (i == 0)
-                          return Padding(
-                            padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  d.online
-                                      ? Icons.cloud_outlined
-                                      : Icons.cloud_off_outlined,
-                                  size: 17,
-                                  color: failed > 0
-                                      ? colors.error
-                                      : colors.primary,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    [
-                                      d.online
-                                          ? (d.syncing
-                                                ? 'Syncing…'
-                                                : d.jobs.isEmpty
-                                                ? (d.error != null
-                                                      ? 'Showing saved contacts'
-                                                      : d.loading
-                                                      ? 'Loading…'
-                                                      : 'Up to date')
-                                                : 'Online')
-                                          : 'Offline',
-                                      if (d.jobs.isNotEmpty)
-                                        '${d.jobs.length} pending',
-                                      if (failed > 0) '$failed failed',
-                                    ].join('  ·  '),
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: failed > 0
-                                          ? colors.error
-                                          : colors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                                if (d.jobs.isNotEmpty && d.online)
-                                  TextButton(
-                                    onPressed: d.syncing
-                                        ? null
-                                        : () => d.flush(force: true),
-                                    child: const Text('Retry now'),
-                                  ),
-                              ],
-                            ),
-                          );
-                        if (i == d.people.length + 1) {
-                          if (d.loading)
-                            return const Padding(
-                              padding: EdgeInsets.all(36),
-                              child: Center(child: CircularProgressIndicator()),
-                            );
-                          if (d.error != null)
-                            return Center(
-                              child: Column(
-                                children: [
-                                  Text(d.error!),
-                                  TextButton(
-                                    onPressed: d.retryPage,
-                                    child: const Text('Retry'),
-                                  ),
-                                ],
-                              ),
-                            );
-                          if (d.people.isEmpty)
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 40,
-                                horizontal: 12,
-                              ),
-                              child: Column(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 38,
-                                    backgroundColor: colors.primaryContainer,
-                                    child: Icon(
-                                      d.query.isNotEmpty
-                                          ? Icons.search_off_rounded
-                                          : Icons.contact_page_outlined,
-                                      size: 36,
-                                      color: colors.onPrimaryContainer,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 18),
-                                  Text(
-                                    d.query.isNotEmpty
-                                        ? 'No matches'
-                                        : d.online
-                                        ? 'No contacts yet'
-                                        : 'You’re offline',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleLarge,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    d.query.isNotEmpty
-                                        ? 'Try another name or email.'
-                                        : 'Tap + to save a contact on this device.',
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            );
-                          if (d.more && d.online)
-                            return TextButton(
-                              onPressed: d.next,
-                              child: const Text('Load more'),
-                            );
-                          return const SizedBox.shrink();
-                        }
-                        final p = d.people[i - 1];
-                        return Material(
-                          color: colors.surfaceContainerLowest,
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(i == 1 ? 22 : 0),
-                            bottom: Radius.circular(
-                              i == d.people.length ? 22 : 0,
-                            ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () async {
-                              FocusScope.of(context).unfocus();
-                              await context.push('/person', extra: p);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
-                              child: Row(
-                                children: [
-                                  Avatar(p),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 15,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        border: i == d.people.length
-                                            ? null
-                                            : Border(
-                                                bottom: BorderSide(
-                                                  color: colors.outlineVariant
-                                                      .withValues(alpha: .5),
-                                                  width: .7,
-                                                ),
-                                              ),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            p.label,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: -.3,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 3),
-                                          for (final s in [
-                                            p.email.isEmpty
-                                                ? 'No email'
-                                                : p.email,
-                                            p.phone.isEmpty
-                                                ? 'No phone'
-                                                : p.phone,
-                                          ])
-                                            Text(
-                                              s,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                height: 1.45,
-                                                color: colors.onSurfaceVariant,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Status(p.status),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
+                        if (i == 0) return _syncBar(context, d);
+                        if (i == d.people.length + 1)
+                          return _footer(context, d);
+                        return _row(context, d, i);
                       },
                     ),
                   ),
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, Directory d) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 10, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  const Text(
+                    'Contacts',
+                    style: TextStyle(
+                      fontSize: 34,
+                      letterSpacing: -1.4,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(25),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        '${d.people.length}',
+                        style: TextStyle(
+                          color: colors.onPrimaryContainer,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Change theme',
+            onPressed: d.theme,
+            icon: Icon(
+              d.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+            ),
+          ),
+          PopupMenuButton<Order>(
+            tooltip: 'Sort contacts',
+            icon: const Icon(Icons.sort_rounded),
+            initialValue: d.order,
+            onSelected: d.sort,
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: Order.recent,
+                child: Text('Recently changed'),
+              ),
+              PopupMenuItem(value: Order.name, child: Text('Name A–Z')),
+              PopupMenuItem(value: Order.city, child: Text('City A–Z')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _syncBar(BuildContext context, Directory d) {
+    final colors = context.colors;
+    final failed = d.jobs
+        .where((j) => j.person.status == SyncState.failed)
+        .length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
+      child: Row(
+        children: [
+          Icon(
+            d.online ? Icons.cloud_outlined : Icons.cloud_off_outlined,
+            size: 17,
+            color: failed > 0 ? colors.error : colors.primary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              [
+                d.online
+                    ? (d.syncing
+                          ? 'Syncing…'
+                          : d.jobs.isEmpty
+                          ? (d.error != null
+                                ? 'Showing saved contacts'
+                                : d.loading
+                                ? 'Loading…'
+                                : 'Up to date')
+                          : 'Online')
+                    : 'Offline',
+                if (d.jobs.isNotEmpty) '${d.jobs.length} pending',
+                if (failed > 0) '$failed failed',
+              ].join('  ·  '),
+              style: TextStyle(
+                fontSize: 13,
+                color: failed > 0 ? colors.error : colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          if (d.jobs.isNotEmpty && d.online)
+            TextButton(
+              onPressed: d.syncing ? null : () => d.flush(force: true),
+              child: const Text('Retry now'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _footer(BuildContext context, Directory d) {
+    final colors = context.colors;
+    if (d.loading)
+      return const Padding(
+        padding: EdgeInsets.all(36),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    if (d.error != null)
+      return Center(
+        child: Column(
+          children: [
+            Text(d.error!),
+            TextButton(onPressed: d.retryPage, child: const Text('Retry')),
+          ],
+        ),
+      );
+    if (d.people.isEmpty)
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 12),
+        child: Column(
+          children: [
+            CircleAvatar(
+              radius: 38,
+              backgroundColor: colors.primaryContainer,
+              child: Icon(
+                d.query.isNotEmpty
+                    ? Icons.search_off_rounded
+                    : Icons.contact_page_outlined,
+                size: 36,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              d.query.isNotEmpty
+                  ? 'No matches'
+                  : d.online
+                  ? 'No contacts yet'
+                  : 'You’re offline',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              d.query.isNotEmpty
+                  ? 'Try another name or email.'
+                  : 'Tap + to save a contact on this device.',
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      );
+    if (d.more && d.online)
+      return TextButton(onPressed: d.next, child: const Text('Load more'));
+    return const SizedBox.shrink();
+  }
+
+  Widget _row(BuildContext context, Directory d, int i) {
+    final colors = context.colors;
+    final p = d.people[i - 1];
+    return Material(
+      color: colors.surfaceContainerLowest,
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(i == 1 ? 22 : 0),
+        bottom: Radius.circular(i == d.people.length ? 22 : 0),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () async {
+          FocusScope.of(context).unfocus();
+          await context.push('/person', extra: p);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              Avatar(p),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  decoration: BoxDecoration(
+                    border: i == d.people.length
+                        ? null
+                        : Border(
+                            bottom: BorderSide(
+                              color: colors.outlineVariant.withValues(
+                                alpha: .5,
+                              ),
+                              width: .7,
+                            ),
+                          ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.3,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      for (final s in [
+                        p.email.isEmpty ? 'No email' : p.email,
+                        p.phone.isEmpty ? 'No phone' : p.phone,
+                      ])
+                        Text(
+                          s,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.45,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Status(p.status),
+            ],
           ),
         ),
       ),

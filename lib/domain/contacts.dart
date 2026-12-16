@@ -96,3 +96,9 @@ class SaveContact {
     return repo.save(c);
   }
 }
+
+enum NetworkFailure { offline, rejected, malformed, unavailable }
+
+abstract interface class Synchronizer {
+  Future<void> drain(bool Function() connected, void Function() changed);
+}

@@ -2,8 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/contacts.dart';
-import '../data/sync.dart';
-import '../data/remote.dart';
 
 final directory = ChangeNotifierProvider<Directory>(
   (_) => throw StateError('Missing directory'),
@@ -11,7 +9,7 @@ final directory = ChangeNotifierProvider<Directory>(
 
 class Directory extends ChangeNotifier {
   final Contacts repo;
-  final SyncQueue sync;
+  final Synchronizer sync;
   final Future<void> Function(bool) persist;
   Directory(this.repo, this.sync, this.persist, this.dark);
   bool dark, online = false, loading = true, more = false, syncing = false;

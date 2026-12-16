@@ -1,8 +1,6 @@
 import 'package:dio/dio.dart';
 import '../domain/contacts.dart';
 
-enum NetworkFailure { offline, rejected, malformed, unavailable }
-
 abstract interface class Remote {
   Future<Batch> page(int skip, String query);
   Future<void> send(Job job);

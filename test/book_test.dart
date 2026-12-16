@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 import 'package:contact_flow/domain/contacts.dart';
 import 'package:contact_flow/data/store.dart';
@@ -122,6 +123,37 @@ void main() {
     await work;
     expect((await book.pending()).single.person.name, edited.name);
     expect(api.calls.length, 1);
+  });
+  test('pending changes survive closing and reopening a file', () async {
+    final folder = await Directory.systemTemp.createTemp('contact-flow-');
+    final path = '${folder.path}/book.db';
+    final first = await openBook(databaseFactoryFfi, path);
+    await Book(first, api).save(edited);
+    await first.close();
+    final reopened = await openBook(databaseFactoryFfi, path);
+    try {
+      final restored = Book(reopened, api);
+      expect((await restored.pending()).single.person.name, edited.name);
+      await SyncQueue(restored).drain(() => true, () {});
+      expect(await restored.pending(), isEmpty);
+      expect((await restored.list('', Order.name)).single, edited);
+    } finally {
+      await reopened.close();
+      await folder.delete(recursive: true);
+    }
+  });
+  test('stop between requests when connectivity drops', () async {
+    await book.save(original);
+    await book.save(local);
+    var connected = true;
+    api.hold = () async {
+      connected = false;
+    };
+    await queue.drain(() => connected, () {});
+    expect(api.calls.length, 1);
+    expect((await book.pending()).length, 1);
+    await flush();
+    expect(await book.pending(), isEmpty);
   });
   test('missing fields and invalid input', () {
     expect(DummyUsers.decode({'id': 2}).label, 'Unnamed contact');

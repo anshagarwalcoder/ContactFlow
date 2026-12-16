@@ -1,13 +1,14 @@
 import 'store.dart';
-import 'remote.dart';
+import '../domain/contacts.dart';
 
-class SyncQueue {
+class SyncQueue implements Synchronizer {
   final Book book;
   final int Function() clock;
   SyncQueue(this.book, {int Function()? now})
     : clock = now ?? (() => DateTime.now().millisecondsSinceEpoch);
   bool _running = false;
 
+  @override
   Future<void> drain(bool Function() connected, void Function() changed) async {
     if (_running) return;
     _running = true;
