@@ -2,8 +2,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="ContactFlow"
+        android:allowBackup="false"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@drawable/contact_flow">
         <activity
             android:name=".MainActivity"
             android:exported="true"
