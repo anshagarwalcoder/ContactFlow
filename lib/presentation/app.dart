@@ -77,7 +77,7 @@ class Avatar extends StatelessWidget {
   const Avatar(this.person, {super.key, this.size = 52});
   @override
   Widget build(BuildContext context) {
-    final words = person.label.split(RegExp(r'\s+'));
+    final words = person.label.trim().split(RegExp(r'\s+'));
     final initials =
         (words.first.characters.first +
                 (words.length > 1 ? words.last.characters.first : ''))

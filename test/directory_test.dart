@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show File, Platform;
 import 'dart:ui' as ui;
 import 'package:contact_flow/data/store.dart';
@@ -14,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Batch;
 
 class SampleApi implements Remote {
+  final searches = <String>[];
+  final delayed = Completer<void>();
   final people = [
     'Mira Kapoor',
     'Dev Mehta',
@@ -26,6 +29,11 @@ class SampleApi implements Remote {
   ];
   @override
   Future<Batch> page(int skip, String query) async {
+    searches.add(query);
+    if (query == 'slow') {
+      await delayed.future;
+      throw NetworkFailure.unavailable;
+    }
     final rows = [
       for (final (i, name) in people.indexed)
         Contact(
@@ -71,9 +79,11 @@ void main() {
   });
   late Database db;
   late Directory d;
+  late SampleApi api;
   setUp(() async {
     db = await openBook(databaseFactoryFfiNoIsolate, inMemoryDatabasePath);
-    final book = Book(db, SampleApi());
+    api = SampleApi();
+    final book = Book(db, api);
     d = Directory(book, SyncQueue(book), (_) async {}, false);
   });
   tearDown(() async => db.close());
@@ -91,6 +101,54 @@ void main() {
     );
     await t.pumpAndSettle();
   }
+
+  testWidgets('debounce skips intermediate input and stale errors', (t) async {
+    await d.connection(true);
+    await mount(t);
+    d.search('s');
+    await t.pump(const Duration(milliseconds: 120));
+    d.search('slow');
+    await t.pump(const Duration(milliseconds: 360));
+    d.search('Mira');
+    await t.pump(const Duration(milliseconds: 360));
+    api.delayed.complete();
+    await t.pumpAndSettle();
+    expect(api.searches, ['', 'slow', 'Mira']);
+    expect(d.error, isNull);
+    expect(d.people.single.label, 'Mira Kapoor');
+  });
+
+  testWidgets('long names at large scale survive rotation', (t) async {
+    api.people[0] = 'Zoë 👩🏽‍💻 王 ' * 30;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await d.connection(true);
+    await mount(t, width: 320);
+    expect(t.takeException(), isNull);
+    t.view.physicalSize = const Size(640, 320);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('double tap queues one save', (t) async {
+    await d.connection(false);
+    await mount(t);
+    await t.tap(find.byTooltip('Add contact'));
+    await t.pumpAndSettle();
+    for (final (i, value) in [
+      'Maya',
+      'maya@example.org',
+      '1234567890',
+    ].indexed) {
+      await t.enterText(find.byType(TextFormField).at(i), value);
+    }
+    final save = t.widget<FilledButton>(find.byType(FilledButton)).onPressed!;
+    save();
+    save();
+    await t.pumpAndSettle();
+    expect(d.jobs.length, 1);
+    expect(d.jobs.single.revision, 1);
+  });
 
   testWidgets('offline first launch and invalid form on a small screen', (
     t,
