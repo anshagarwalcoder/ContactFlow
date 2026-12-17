@@ -91,7 +91,7 @@ class Directory extends ChangeNotifier {
     query = input.trim();
     error = null;
     loading = true;
-    people = [];
+    unawaited(reload());
     _notify();
     _debounce = Timer(const Duration(milliseconds: 350), refresh);
   }

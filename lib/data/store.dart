@@ -28,6 +28,8 @@ class Book implements Contacts {
   @override
   Future<List<Contact>> list(String query, Order order) async {
     final q = query.trim().toLowerCase();
+    final digits = q.replaceAll(RegExp(r'\D'), '');
+    final numeric = digits.isNotEmpty && RegExp(r'^[+()0-9 .-]+$').hasMatch(q);
     final rows = await db.query(
       'people',
       where: 'hidden=0',
@@ -38,7 +40,9 @@ class Book implements Contacts {
         .where(
           (c) =>
               c.name.toLowerCase().contains(q) ||
-              c.email.toLowerCase().contains(q),
+              c.email.toLowerCase().contains(q) ||
+              (numeric &&
+                  c.phone.replaceAll(RegExp(r'\D'), '').contains(digits)),
         )
         .toList();
     if (order != Order.recent) {
