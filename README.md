@@ -1,14 +1,20 @@
 # ContactFlow
 
-[Watch the guided demo](docs/ContactFlow_Demo.gif) · 67.5 seconds
+[Watch the guided demo](docs/ContactFlow_Demo.gif) · about 68 seconds
 
-An Android address book built with Flutter. Open the directory, pull down to refresh, search by name or email, or tap **+** to add someone. A clock marks a queued edit. A cloud with a check means the request succeeded. A warning icon means the change needs attention.
+An Android address book built with Flutter. Open the directory, pull down to refresh, search by name, email or phone, or tap **Add contact** to add someone. A clock marks a queued edit. A cloud with a check means the request succeeded. A warning icon means the change needs attention.
 
 Use fictional contacts. The app sends search terms and contact changes to the public [DummyJSON Users API](https://dummyjson.com/docs/users). No API key or device address book permission is required.
 
+## ContactFlow 2
+
+The Android launcher shows **ContactFlow 2**. Its separate package ID lets it coexist with the earlier demo installation. Each installation has its own SQLite database. The animated launch screen respects the system setting for reduced motion.
+
+Tap the three dots beside a contact and choose **Delete contact**, long-press a row, or use the fixed button on the profile. All three open the same confirmation. **Cancel** and the Android back button leave the record unchanged. Only **Delete** queues the removal.
+
 ## Run locally
 
-Built with Flutter **3.35.7 stable**, Dart **3.9.2**, JDK 17 and Gradle 8.12. Install Android SDK platforms 34 and 36, Build Tools 35.0.0 and NDK 27.0.12077973. Use an Android emulator or connected Android phone.
+Built with Flutter **3.35.7 stable**, Dart **3.9.2**, JDK 17 and Gradle 8.12. Install Android SDK platforms 34 and 36, Build Tools 35.0.0, CMake 3.22.1 and NDK 27.0.12077973. Use an Android emulator or connected Android phone.
 
 ```sh
 flutter doctor -v
@@ -37,7 +43,7 @@ flowchart TD
 - **Presentation** uses Riverpod to inject a directory controller with one observable state for the list, query, pagination and sync feedback. Provider overrides let widget tests supply a deterministic network. GoRouter owns page navigation.
 - **Domain** defines the immutable contact, validation rules, queue record and interfaces. Screens depend on these contracts. The composition root wires concrete services in `lib/main.dart`.
 - **Data** uses sqflite for durable transactions. Each contact row holds its own pending operation. A single transaction updates the local contact and the queue together. Dio handles request timeouts and maps failures into specific error types.
-- **Reads** always come from SQLite. Network pages are merged into the database before the controller reloads. Each page requests 20 records using limit and skip. Refresh starts at the first page and keeps previously cached rows. The detail screen uses the fields already returned by the list. Search waits 350 ms, filters saved names and emails, then supplements the cache with online results. A generation counter prevents stale requests from replacing the active query’s loading, error or pagination state.
+- **Reads** always come from SQLite. Network pages are merged into the database before the controller reloads. Each page requests 20 records using limit and skip. Refresh starts at the first page and keeps previously cached rows. The detail screen uses the fields already returned by the list. Search immediately filters saved names, emails and normalized phone digits. A 350 ms debounce limits online requests. The keyboard can resize the header without replacing the focused text field. A generation counter prevents stale requests from replacing the active query’s loading, error or pagination state.
 
 ## When connectivity changes
 
@@ -60,7 +66,7 @@ On Linux install `libsqlite3-dev` for the SQLite FFI test runner. From the proje
 flutter test --coverage
 ```
 
-The measured run passed 16 tests. Line coverage in `coverage/lcov.info` was approximately **97% for data** (137/141) and **100% for domain** (41/41). Run `flutter analyze` separately for static checks.
+The measured run passed 18 tests. Line coverage in `coverage/lcov.info` was approximately **97% for data** (140/144) and **100% for domain** (41/41). Run `flutter analyze` separately for static checks.
 
 Tests use real SQLite, a fake API and intercepted Dio requests. They cover database reopening, retry timing, operation ordering, interrupted sync, malformed responses, failed pagination, stale search results, duplicate submission, validation, large text, landscape and the full offline editing flow. The demo GIF uses Flutter widget-test captures with sample contacts and simulated connectivity.
 
