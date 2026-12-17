@@ -1,5 +1,67 @@
 part of 'app.dart';
 
+Future<void> confirmRemoval(
+  BuildContext context,
+  Directory d,
+  Contact c, {
+  bool closeProfile = false,
+}) async {
+  FocusScope.of(context).unfocus();
+  final remove = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialog) => AlertDialog(
+      scrollable: true,
+      icon: Center(child: Avatar(c, size: 64)),
+      title: const Text('Delete contact?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            c.label,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'This contact will be removed from your address book. You can’t undo this.',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialog).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: dialog.colors.error),
+          onPressed: () => Navigator.of(dialog).pop(true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (remove != true || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await d.mutate(c, delete: true);
+    if (closeProfile && context.mounted) context.pop();
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Contact deleted'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  } catch (_) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Could not delete. Try again.')),
+    );
+  }
+}
+
 class Profile extends ConsumerWidget {
   final Contact person;
   const Profile(this.person, {super.key});
@@ -17,6 +79,10 @@ class Profile extends ConsumerWidget {
     ];
     return Scaffold(
       appBar: AppBar(
+        title: const Text(
+          'Profile',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         actions: [
           TextButton.icon(
             icon: const Icon(Icons.edit_outlined),
@@ -28,40 +94,98 @@ class Profile extends ConsumerWidget {
           ),
         ],
       ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
+          child: FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.errorContainer,
+              foregroundColor: context.colors.onErrorContainer,
+              minimumSize: const Size(0, 50),
+            ),
+            icon: const Icon(Icons.delete_outline_rounded),
+            label: const Text('Delete contact'),
+            onPressed: () => confirmRemoval(context, d, c, closeProfile: true),
+          ),
+        ),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 48),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
             children: [
-              Center(child: Avatar(c, size: 104)),
-              const SizedBox(height: 16),
-              Text(
-                c.label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.7,
+              InkPanel(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 26,
+                    horizontal: 16,
+                  ),
+                  child: Column(
+                    children: [
+                      Hero(
+                        tag: c.id,
+                        child: Material(
+                          shape: const CircleBorder(),
+                          color: Colors.white,
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Avatar(c, size: 88),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        c.label,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 27,
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -.8,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: context.colors.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          child: Wrap(
+                            spacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Status(c.status),
+                              Text(switch (c.status) {
+                                SyncState.synced => 'Synced',
+                                SyncState.pending => 'Waiting to sync',
+                                SyncState.failed => 'Sync failed',
+                              }, style: const TextStyle(fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 6,
-                children: [
-                  Status(c.status),
-                  Text(switch (c.status) {
-                    SyncState.synced => 'Synced',
-                    SyncState.pending => 'Waiting to sync',
-                    SyncState.failed => 'Sync failed',
-                  }),
-                ],
+              const Padding(
+                padding: EdgeInsets.fromLTRB(6, 20, 0, 12),
+                child: Text(
+                  'Contact details',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                ),
               ),
-              const SizedBox(height: 26),
               Material(
                 color: context.colors.surfaceContainerLowest,
                 borderRadius: BorderRadius.circular(24),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
                     for (final (icon, label, value) in items)
@@ -78,10 +202,18 @@ class Profile extends ConsumerWidget {
                                   );
                               },
                         child: Padding(
-                          padding: const EdgeInsets.all(18),
+                          padding: const EdgeInsets.all(16),
                           child: Row(
                             children: [
-                              Icon(icon, color: context.colors.primary),
+                              CircleAvatar(
+                                backgroundColor:
+                                    context.colors.primaryContainer,
+                                child: Icon(
+                                  icon,
+                                  color: context.colors.onPrimaryContainer,
+                                  size: 19,
+                                ),
+                              ),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
@@ -98,64 +230,24 @@ class Profile extends ConsumerWidget {
                                       value.isEmpty ? 'Not provided' : value,
                                       style: const TextStyle(
                                         fontSize: 16,
-                                        fontWeight: FontWeight.w500,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                               if (value.isNotEmpty)
-                                const Icon(Icons.copy_rounded, size: 16),
+                                Icon(
+                                  Icons.copy_rounded,
+                                  size: 16,
+                                  color: context.colors.onSurfaceVariant,
+                                ),
                             ],
                           ),
                         ),
                       ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 22),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: context.colors.error,
-                ),
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Delete contact'),
-                onPressed: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Delete contact?'),
-                      content: const Text(
-                        'This will remove the contact from your address book.',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: ctx.colors.error,
-                          ),
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text('Delete'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (ok != true || !context.mounted) return;
-                  try {
-                    await d.mutate(c, delete: true);
-                    if (context.mounted) context.pop();
-                  } catch (_) {
-                    if (context.mounted)
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Could not delete. Try again.'),
-                        ),
-                      );
-                  }
-                },
               ),
             ],
           ),
@@ -221,7 +313,8 @@ class _EditorState extends ConsumerState<Editor> {
         title: Text(widget.person == null ? 'New contact' : 'Edit contact'),
       ),
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 580),
             child: Form(
@@ -231,30 +324,56 @@ class _EditorState extends ConsumerState<Editor> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: ValueListenableBuilder(
-                        valueListenable: fields.first,
-                        builder: (_, value, __) => value.text.trim().isEmpty
-                            ? CircleAvatar(
-                                radius: 42,
-                                backgroundColor:
-                                    context.colors.primaryContainer,
-                                child: const Icon(
-                                  Icons.person_outline_rounded,
-                                  size: 42,
-                                ),
-                              )
-                            : Avatar(
-                                Contact(
-                                  id: original.id,
-                                  name: value.text,
-                                  image: original.image,
-                                ),
-                                size: 84,
+                    InkPanel(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          children: [
+                            Center(
+                              child: ValueListenableBuilder(
+                                valueListenable: fields.first,
+                                builder: (_, value, __) =>
+                                    value.text.trim().isEmpty
+                                    ? CircleAvatar(
+                                        radius: 42,
+                                        backgroundColor:
+                                            context.colors.primaryContainer,
+                                        child: const Icon(
+                                          Icons.person_outline_rounded,
+                                          size: 42,
+                                        ),
+                                      )
+                                    : Avatar(
+                                        Contact(
+                                          id: original.id,
+                                          name: value.text,
+                                          image: original.image,
+                                        ),
+                                        size: 84,
+                                      ),
                               ),
+                            ),
+                            const SizedBox(height: 12),
+                            ValueListenableBuilder(
+                              valueListenable: fields.first,
+                              builder: (_, v, __) => Text(
+                                v.text.trim().isEmpty
+                                    ? 'New contact'
+                                    : v.text.trim(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 24),
                     for (int i = 0; i < 4; i++)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 16),

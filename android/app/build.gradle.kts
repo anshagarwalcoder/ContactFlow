@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.ansh.contact_flow"
+        applicationId = "dev.ansh.contact_flow.v2"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

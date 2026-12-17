@@ -7,6 +7,7 @@ import '../domain/contacts.dart';
 import 'directory.dart';
 
 part 'person.dart';
+part 'identity.dart';
 
 class ContactFlow extends ConsumerStatefulWidget {
   const ContactFlow({super.key});
@@ -40,11 +41,13 @@ class _AppState extends ConsumerState<ContactFlow> {
           seedColor: const Color(0xff5844bd),
           brightness: dark ? Brightness.dark : Brightness.light,
         ).copyWith(
-          surface: dark ? const Color(0xff17161e) : const Color(0xfffaf9fd),
+          surface: dark ? const Color(0xff111123) : const Color(0xfff3f4fa),
+          surfaceContainerLowest: dark ? const Color(0xff1e1e34) : Colors.white,
           primary: dark ? const Color(0xffc9baff) : const Color(0xff5640c4),
         );
     return MaterialApp.router(
       routerConfig: router,
+      builder: (_, child) => Intro(child: child!),
       debugShowCheckedModeBanner: false,
       title: 'ContactFlow',
       theme: ThemeData(
@@ -52,7 +55,11 @@ class _AppState extends ConsumerState<ContactFlow> {
         scaffoldBackgroundColor: colors.surface,
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: colors.surfaceContainer,
+          fillColor: colors.surfaceContainerLowest,
+          focusedBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: colors.primary, width: 1.5),
+            borderRadius: BorderRadius.circular(18),
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(18),
             borderSide: BorderSide.none,
@@ -127,7 +134,7 @@ class Status extends StatelessWidget {
     final (icon, color, message) = switch (state) {
       SyncState.synced => (
         Icons.cloud_done_outlined,
-        context.colors.onSurfaceVariant,
+        const Color(0xff199575),
         'Synced',
       ),
       SyncState.pending => (
@@ -139,7 +146,7 @@ class Status extends StatelessWidget {
     };
     return Tooltip(
       message: message,
-      child: Icon(icon, size: 19, color: color),
+      child: Icon(icon, size: 16, color: color),
     );
   }
 }
@@ -177,51 +184,74 @@ class _HomeState extends ConsumerState<Home> {
   Widget build(BuildContext context) {
     final d = ref.watch(directory);
     final colors = context.colors;
-    final compact =
-        MediaQuery.sizeOf(context).height < 480 ||
-        MediaQuery.viewInsetsOf(context).bottom > 0;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final compact = keyboard || MediaQuery.sizeOf(context).height < 500;
     return Scaffold(
-      floatingActionButton: MediaQuery.viewInsetsOf(context).bottom > 0
+      floatingActionButton: keyboard
           ? null
-          : FloatingActionButton(
+          : FloatingActionButton.extended(
               tooltip: 'Add contact',
+              elevation: 2,
               backgroundColor: colors.primary,
               foregroundColor: colors.onPrimary,
-              elevation: 3,
               onPressed: () => context.push('/new'),
-              child: const Icon(Icons.add_rounded, size: 30),
+              icon: const Icon(Icons.person_add_alt_1_rounded),
+              label: const Text(
+                'Add contact',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+            constraints: const BoxConstraints(maxWidth: 740),
             child: Column(
               children: [
-                if (!compact) _header(context, d),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 6,
-                  ),
-                  child: TextField(
-                    controller: search,
-                    onChanged: filter,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      hintText: 'Search name or email',
-                      hintMaxLines: 1,
-                      suffixIcon: search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Clear search',
-                              icon: const Icon(Icons.close),
-                              onPressed: () {
-                                FocusScope.of(context).unfocus();
-                                search.clear();
-                                filter('');
-                              },
+                  padding: EdgeInsets.fromLTRB(14, compact ? 4 : 12, 14, 0),
+                  child: InkPanel(
+                    radius: compact ? 22 : 30,
+                    child: Padding(
+                      padding: EdgeInsets.all(compact ? 6 : 16),
+                      child: Column(
+                        children: [
+                          // Keep the field in the same slot during keyboard and orientation changes.
+                          compact
+                              ? const SizedBox.shrink()
+                              : _header(context, d),
+                          TextField(
+                            key: const ValueKey('contact-search'),
+                            controller: search,
+                            onChanged: filter,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (_) {
+                              if (d.loading) d.refresh();
+                            },
+                            decoration: InputDecoration(
+                              hintText: 'Name, email or phone',
+                              hintMaxLines: 1,
+                              prefixIcon: Icon(
+                                Icons.search_rounded,
+                                color: colors.primary,
+                              ),
+                              fillColor: colors.surfaceContainerLowest,
+                              suffixIcon: search.text.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Clear search',
+                                      icon: const Icon(Icons.cancel_outlined),
+                                      onPressed: () {
+                                        search.clear();
+                                        filter('');
+                                        FocusScope.of(context).unfocus();
+                                      },
+                                    ),
                             ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -233,7 +263,7 @@ class _HomeState extends ConsumerState<Home> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 100),
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 110),
                       itemCount: d.people.length + 2,
                       itemBuilder: (context, i) {
                         if (i == 0) return _syncBar(context, d);
@@ -253,72 +283,92 @@ class _HomeState extends ConsumerState<Home> {
   }
 
   Widget _header(BuildContext context, Directory d) {
-    final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 10, 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(
-                children: [
-                  const Text(
-                    'Contacts',
-                    style: TextStyle(
-                      fontSize: 34,
-                      letterSpacing: -1.4,
+    return Column(
+      children: [
+        Row(
+          children: [
+            const Brand(size: 27),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'ContactFlow',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -.5,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Change theme',
+              color: Colors.white,
+              onPressed: d.theme,
+              icon: Icon(
+                d.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              ),
+            ),
+            PopupMenuButton<Order>(
+              tooltip: 'Sort contacts',
+              icon: const Icon(Icons.sort_rounded, color: Colors.white),
+              initialValue: d.order,
+              onSelected: d.sort,
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: Order.recent,
+                  child: Text('Recently changed'),
+                ),
+                PopupMenuItem(value: Order.name, child: Text('Name A–Z')),
+                PopupMenuItem(value: Order.city, child: Text('City A–Z')),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                Text(
+                  d.query.isEmpty ? 'My contacts' : 'Search results',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1.25,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xffb8fbdb),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${d.people.length}',
+                    style: const TextStyle(
+                      color: Color(0xff163e3b),
                       fontWeight: FontWeight.w800,
+                      fontSize: 15,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(25),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      child: Text(
-                        '${d.people.length}',
-                        style: TextStyle(
-                          color: colors.onPrimaryContainer,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          IconButton(
-            tooltip: 'Change theme',
-            onPressed: d.theme,
-            icon: Icon(
-              d.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            ),
-          ),
-          PopupMenuButton<Order>(
-            tooltip: 'Sort contacts',
-            icon: const Icon(Icons.sort_rounded),
-            initialValue: d.order,
-            onSelected: d.sort,
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: Order.recent,
-                child: Text('Recently changed'),
-              ),
-              PopupMenuItem(value: Order.name, child: Text('Name A–Z')),
-              PopupMenuItem(value: Order.city, child: Text('City A–Z')),
-            ],
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 18),
+      ],
     );
   }
 
@@ -328,7 +378,7 @@ class _HomeState extends ConsumerState<Home> {
         .where((j) => j.person.status == SyncState.failed)
         .length;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
+      padding: const EdgeInsets.fromLTRB(6, 15, 6, 15),
       child: Row(
         children: [
           Icon(
@@ -427,41 +477,56 @@ class _HomeState extends ConsumerState<Home> {
   }
 
   Widget _row(BuildContext context, Directory d, int i) {
-    final colors = context.colors;
     final p = d.people[i - 1];
-    return Material(
-      color: colors.surfaceContainerLowest,
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(i == 1 ? 22 : 0),
-        bottom: Radius.circular(i == d.people.length ? 22 : 0),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () async {
-          FocusScope.of(context).unfocus();
-          await context.push('/person', extra: p);
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(
-            children: [
-              Avatar(p),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  decoration: BoxDecoration(
-                    border: i == d.people.length
-                        ? null
-                        : Border(
-                            bottom: BorderSide(
-                              color: colors.outlineVariant.withValues(
-                                alpha: .5,
-                              ),
-                              width: .7,
-                            ),
-                          ),
-                  ),
+    final colors = context.colors;
+    return Padding(
+      key: ValueKey(p.id),
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: colors.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: colors.outlineVariant.withValues(alpha: .34)),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            FocusScope.of(context).unfocus();
+            context.push('/person', extra: p);
+          },
+          onLongPress: () => confirmRemoval(context, d, p),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 2, 14),
+            child: Row(
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Hero(
+                      tag: p.id,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: Avatar(p, size: 54),
+                      ),
+                    ),
+                    Positioned(
+                      right: -4,
+                      bottom: -4,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.surfaceContainerLowest,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: Status(p.status),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 16),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -472,31 +537,73 @@ class _HomeState extends ConsumerState<Home> {
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: -.3,
+                          letterSpacing: -.4,
                         ),
                       ),
                       const SizedBox(height: 3),
-                      for (final s in [
-                        p.email.isEmpty ? 'No email' : p.email,
+                      Text(
                         p.phone.isEmpty ? 'No phone' : p.phone,
-                      ])
-                        Text(
-                          s,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.45,
-                            color: colors.onSurfaceVariant,
-                          ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colors.primary,
+                          fontWeight: FontWeight.w600,
                         ),
+                      ),
+                      Text(
+                        p.email.isEmpty ? 'No email' : p.email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.5,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Status(p.status),
-            ],
+                PopupMenuButton<String>(
+                  tooltip: 'Actions for ${p.label}',
+                  icon: const Icon(Icons.more_vert_rounded),
+                  onSelected: (action) {
+                    if (action == 'edit') {
+                      context.push('/edit', extra: p);
+                    } else {
+                      confirmRemoval(context, d, p);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit_outlined),
+                          SizedBox(width: 12),
+                          Text('Edit'),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline, color: colors.error),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Text(
+                              'Delete contact',
+                              style: TextStyle(color: colors.error),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
