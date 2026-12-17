@@ -88,7 +88,11 @@ void main() {
   });
   tearDown(() async => db.close());
   final key = GlobalKey();
-  Future<void> mount(WidgetTester t, {double width = 390}) async {
+  Future<void> mount(
+    WidgetTester t, {
+    double width = 390,
+    bool animate = false,
+  }) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = Size(width, 844);
     addTearDown(t.view.resetPhysicalSize);
@@ -99,8 +103,77 @@ void main() {
         child: RepaintBoundary(key: key, child: const ContactFlow()),
       ),
     );
+    if (animate && output != null) {
+      for (int index = 0; index < 31; index++) {
+        await t.pump(const Duration(milliseconds: 50));
+        final boundary =
+            key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+        await t.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          File(
+            '$output/intro${index.toString().padLeft(2, '0')}.png',
+          ).writeAsBytesSync(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+    }
     await t.pumpAndSettle();
   }
+
+  testWidgets(
+    'keyboard resize keeps focus and filters names, emails and phone numbers offline',
+    (t) async {
+      await d.connection(true);
+      await d.connection(false);
+      await mount(t);
+      final input = find.byKey(const ValueKey('contact-search'));
+      await t.tap(input);
+      await t.pump();
+      t.view.viewInsets = const FakeViewPadding(bottom: 320);
+      addTearDown(t.view.resetViewInsets);
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isTrue);
+      expect(
+        t.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+        isTrue,
+      );
+      for (final term in ['kaPOor', 'mira.kapoor@', '2025550140']) {
+        t.testTextInput.enterText(term);
+        await t.pump(const Duration(milliseconds: 400));
+        await t.pumpAndSettle();
+        expect(d.people.single.name, 'Mira Kapoor');
+      }
+      await t.tap(find.byTooltip('Clear search'));
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(d.people.length, 8);
+    },
+  );
+
+  testWidgets('list removal requires confirmation and respects cancel', (
+    t,
+  ) async {
+    await d.connection(true);
+    await d.connection(false);
+    await mount(t);
+    await t.tap(find.byTooltip('Actions for Mira Kapoor'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete contact'));
+    await t.pumpAndSettle();
+    expect(find.text('Delete contact?'), findsOneWidget);
+    expect(d.jobs, isEmpty);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(d.people.length, 8);
+    await t.longPress(find.text('Mira Kapoor'));
+    await t.pumpAndSettle();
+    expect(find.text('Delete contact?'), findsOneWidget);
+    await t.tap(find.text('Delete'));
+    await t.pumpAndSettle();
+    expect(d.people.length, 7);
+    expect(d.jobs.single.action, ActionType.delete);
+  });
 
   testWidgets('debounce skips intermediate input and stale errors', (t) async {
     await d.connection(true);
@@ -193,7 +266,7 @@ void main() {
     }
 
     await d.connection(true);
-    await mount(t);
+    await mount(t, animate: true);
     await snap();
     await t.enterText(find.byType(TextField), 'Mira');
     await t.pump(const Duration(milliseconds: 400));
